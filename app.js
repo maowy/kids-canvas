@@ -323,6 +323,7 @@
       const state = {
         w: 0,
         h: 0,
+        dockH: 0,
         dpr: 1,
         night: false,
         scene: 'space',
@@ -2272,8 +2273,21 @@
           p.y *= sy
         }
       }
+      // 量一下底部面板占多高，把画布底部让出来
+      function syncDockSpace() {
+        const dock = root.querySelector('.kc-dock')
+        if (!dock) return
+        const rb = root.getBoundingClientRect()
+        const db = dock.getBoundingClientRect()
+        if (!db.height) return
+        const need = Math.round(rb.bottom - db.top)
+        if (Math.abs(need - state.dockH) < 1) return
+        state.dockH = need
+        root.style.setProperty('--kc-dock-h', need + 'px')
+      }
       function resize() {
-        const rect = root.getBoundingClientRect()
+        syncDockSpace()
+        const rect = canvas.getBoundingClientRect()
         let w = Math.round(rect.width)
         let hgt = Math.round(rect.height)
         if (!w || !hgt) {
@@ -2880,6 +2894,10 @@
         resize()
         state.ro = new ResizeObserver(resize)
         state.ro.observe(root)
+        const dockEl = root.querySelector('.kc-dock')
+        if (dockEl) state.ro.observe(dockEl)
+        // 面板可能是挂在画布之后才进 DOM 的，再量一次
+        requestAnimationFrame(() => resize())
         canvas.addEventListener('pointerdown', onPointerDown)
         canvas.addEventListener('pointermove', onPointerMove)
         canvas.addEventListener('pointerup', onPointerUp)
@@ -3281,9 +3299,8 @@
 
 .kc-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  /* 底部给颜料面板让位：画纸永远不被面板压住 */
+  inset: 0 0 var(--kc-dock-h, 0px) 0;
   display: block;
   touch-action: none;
   cursor: crosshair;
@@ -3299,7 +3316,7 @@
 .kc-top {
   position: absolute;
   z-index: 6;
-  top: 12px;
+  top: max(12px, calc(env(safe-area-inset-top, 0px) + 8px));
   left: 12px;
   right: 12px;
   display: flex;
@@ -3445,35 +3462,50 @@
 .kc-root.is-loupe .kc-score { top: 122px; }
 .kc-canvas[data-loupe="1"] { cursor: none; }
 
+/* 底部工具栏：整条占住底部，画布在上面另起一块，谁也压不住谁 */
 .kc-dock {
   position: absolute;
   z-index: 6;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   justify-content: center;
+  padding: 10px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--kc-surface);
+  border-radius: 24px 24px 0 0;
+  box-shadow: inset 0 0 0 1px var(--kc-line), 0 -14px 32px -28px rgba(22, 32, 64, .9);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
   pointer-events: none;
 }
 .kc-dock-card {
   pointer-events: auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   position: relative;
   gap: 12px;
+  width: 100%;
   max-width: 100%;
-  padding: 9px 16px 9px 9px;
-  border-radius: 25px;
-  background: var(--kc-surface);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
-  box-shadow: inset 0 0 0 1px var(--kc-line), var(--kc-shadow);
+  padding: 0;
 }
 .kc-mascot { width: 68px; height: 68px; flex: none; }
 .kc-mascot svg { width: 100%; height: 100%; display: block; animation: kc-bob 3.4s ease-in-out infinite; }
 .kc-eye { transform-box: fill-box; transform-origin: center; animation: kc-blink 5.6s ease-in-out infinite; }
 .kc-controls { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.kc-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.kc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 1px;
+}
+.kc-row::-webkit-scrollbar { display: none; }
+.kc-row > * { flex: none; }
 .kc-swatch {
   width: 32px;
   height: 32px;
@@ -3503,7 +3535,14 @@
 .kc-chip:active { transform: scale(.94); }
 .kc-chip[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 0 0 1.5px #ffb03a; color: var(--dsw-alias-label-primary); }
 .kc-seg { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border-radius: 12px; background: var(--dsw-alias-bg-layer-2); box-shadow: inset 0 0 0 1px var(--kc-line); flex: none; }
-.kc-segbtn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 650; color: var(--kc-ink-2); white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+.kc-segbtn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 650; color: var(--kc-ink-2); white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+/* 小朋友手指粗：视觉尺寸不变，热区往四周撑开 */
+.kc-segbtn::after, .kc-bgcolor::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: inherit;
+}
 .kc-segbtn:hover { background: var(--kc-hover); color: var(--dsw-alias-label-primary); }
 .kc-segbtn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: inset 0 0 0 1.5px #ffb03a; }
 .kc-segbtn:focus-visible { outline: 2px solid #6a8bff; outline-offset: 1px; }
@@ -3540,6 +3579,7 @@
 .kc-scenebtn:hover { background: var(--kc-hover); }
 .kc-scenebtn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 0 0 1.5px #ffb03a; transform: translateY(-1px); }
 .kc-bgcolor {
+  position: relative;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -3645,7 +3685,7 @@
   .kc-iconbtn-text { display: none; }
 }
 @container kc (max-width: 700px) {
-  .kc-dock-card { padding: 8px 12px 8px 8px; gap: 10px; }
+  .kc-dock-card { gap: 10px; }
   .kc-mascot { width: 58px; height: 58px; }
   .kc-swatch { width: 30px; height: 30px; }
   .kc-mode { padding: 0 12px; }
@@ -3657,7 +3697,7 @@
   .kc-score { top: 66px; height: 40px; font-size: 18px; }
   .kc-zoomctl { top: 66px; right: 10px; }
   .kc-root.is-loupe .kc-score { top: 118px; }
-  .kc-dock { left: 10px; right: 10px; bottom: 10px; }
+  .kc-dock { padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px)); }
 }
 @container kc (max-width: 560px) {
   .kc-mode-text { display: none; }
@@ -3666,6 +3706,7 @@
   .kc-brand { display: none; }
 }
 @container kc (max-width: 520px) {
+  .kc-mascot { display: none; }
   .kc-mode { padding: 0 10px; }
   .kc-mode-text { display: none; }
   .kc-iconbtn { width: 32px; height: 32px; border-radius: 10px; }
@@ -3686,7 +3727,7 @@
 }
 @media (max-height: 640px) {
   .kc-mascot { width: 52px; height: 52px; }
-  .kc-dock-card { padding-top: 6px; padding-bottom: 6px; }
+  .kc-dock { padding-top: 5px; padding-bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .kc-mascot svg, .kc-eye, .kc-score { animation: none; }
@@ -4117,8 +4158,11 @@
               onClick: () => chooseStampSize(mult),
             }, t(key))))
 
+        // 尺寸选择放在行首：贴纸一多，横滚时它也不会被挤到看不见
         const stampRow = h('div', { className: 'kc-row kc-stamps', role: 'group', 'aria-label': t('stampsLabel') },
           h('span', { className: 'kc-row-label' }, t('stampsLabel')),
+          stampSizeGroup,
+          h('span', { className: 'kc-sep' }),
           STAMPS.map((st) => h('button', {
             key: st.kind,
             type: 'button',
@@ -4127,9 +4171,7 @@
             'aria-label': t(st.key),
             'aria-pressed': tool.kind === 'stamp' && tool.stamp === st.kind,
             onClick: () => pickStamp(st),
-          }, st.emoji)),
-          h('span', { className: 'kc-sep' }),
-          stampSizeGroup)
+          }, st.emoji)))
 
         const sceneRow = h('div', { className: 'kc-row kc-scenes', role: 'group', 'aria-label': t('scenesLabel') },
           h('span', { className: 'kc-row-label' }, t('scenesLabel')),
