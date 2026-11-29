@@ -3534,8 +3534,8 @@
 .kc-chip:hover { background: var(--kc-hover); }
 .kc-chip:active { transform: scale(.94); }
 .kc-chip[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 0 0 1.5px #ffb03a; color: var(--dsw-alias-label-primary); }
-.kc-seg { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border-radius: 12px; background: var(--dsw-alias-bg-layer-2); box-shadow: inset 0 0 0 1px var(--kc-line); flex: none; }
-.kc-segbtn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 9px; font-size: 13px; font-weight: 650; color: var(--kc-ink-2); white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+.kc-seg { display: inline-flex; align-items: center; gap: 3px; padding: 2px; border-radius: 14px; background: var(--dsw-alias-bg-layer-2); box-shadow: inset 0 0 0 1px var(--kc-line); flex: none; }
+.kc-segbtn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; height: 34px; padding: 0 11px; border-radius: 11px; font-size: 15px; font-weight: 650; color: var(--kc-ink-2); white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
 /* 小朋友手指粗：视觉尺寸不变，热区往四周撑开 */
 .kc-segbtn::after, .kc-bgcolor::after {
   content: '';
@@ -3580,8 +3580,8 @@
 .kc-scenebtn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 0 0 1.5px #ffb03a; transform: translateY(-1px); }
 .kc-bgcolor {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   flex: none;
   box-shadow: inset 0 0 0 1px rgba(20, 20, 40, .16);
@@ -3715,7 +3715,7 @@
   .kc-zoombtn { width: 30px; height: 30px; }
   .kc-zoomval { min-width: 42px; font-size: 13px; }
   .kc-scenebtn { width: 29px; height: 29px; font-size: 15px; }
-  .kc-bgcolor { width: 24px; height: 24px; }
+  .kc-bgcolor { width: 28px; height: 28px; }
   .kc-textinput { width: 150px; font-size: 15px; }
   .kc-textbtn { width: 30px; height: 30px; }
   .kc-row-label { font-size: 12px; }
