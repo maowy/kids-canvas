@@ -3299,8 +3299,12 @@
 
 .kc-canvas {
   position: absolute;
-  /* 底部给颜料面板让位：画纸永远不被面板压住 */
-  inset: 0 0 var(--kc-dock-h, 0px) 0;
+  top: 0;
+  left: 0;
+  /* canvas 是替换元素：只写 inset 不会改变它的盒子，必须显式给宽高，
+     否则盒子会停在旧的 buffer 尺寸上，点击坐标就跟着错。 */
+  width: 100%;
+  height: calc(100% - var(--kc-dock-h, 0px));
   display: block;
   touch-action: none;
   cursor: crosshair;
