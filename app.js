@@ -60,7 +60,7 @@
       stampRocket: '火箭', stampSun: '太阳', stampMoon: '月亮',
       stampDino: '恐龙', stampIceCream: '冰淇淋', stampRainbow: '彩虹',
       stampFlag: '国旗', stampMilkshake: '奶昔', stampBurger: '汉堡',
-      stampCake: '蛋糕', stampDonut: '甜甜圈', stampBalloon: '气球',
+      stampCake: '蛋糕', stampDonut: '甜甜圈', stampBalloon: '气球', stampJelly: '水母',
       stickerSize: '贴纸大小',
       stampSizeSmall: '小', stampSizeMedium: '中', stampSizeLarge: '大',
       adjust: '调整',
@@ -133,7 +133,7 @@
       stampRocket: 'Rocket', stampSun: 'Sun', stampMoon: 'Moon',
       stampDino: 'Dino', stampIceCream: 'Ice cream', stampRainbow: 'Rainbow',
       stampFlag: 'Flag', stampMilkshake: 'Milkshake', stampBurger: 'Burger',
-      stampCake: 'Cake', stampDonut: 'Donut', stampBalloon: 'Balloon',
+      stampCake: 'Cake', stampDonut: 'Donut', stampBalloon: 'Balloon', stampJelly: 'Jellyfish',
       stickerSize: 'Sticker size',
       stampSizeSmall: 'S', stampSizeMedium: 'M', stampSizeLarge: 'L',
       adjust: 'Adjust',
@@ -196,6 +196,7 @@
       { kind: 'cake', emoji: '🎂', size: 66, key: 'stampCake' },
       { kind: 'donut', emoji: '🍩', size: 58, key: 'stampDonut' },
       { kind: 'balloon', emoji: '🎈', size: 58, key: 'stampBalloon' },
+      { kind: 'jelly', emoji: '🪼', size: 72, key: 'stampJelly' },
     ]
     const STAMP_SIZE = {}
     for (const s of STAMPS) STAMP_SIZE[s.kind] = s.size
@@ -549,6 +550,9 @@
         } else if (st.kind === 'balloon') {
           y += Math.sin(t * 1.2 * k + st.phase) * 7 * k
           rot = Math.sin(t * 0.8 + st.phase) * 0.06
+        } else if (st.kind === 'jelly') {
+          y += Math.sin(t * 1.3 * k + st.phase) * 6 * k
+          rot = Math.sin(t * 0.8 + st.phase) * 0.05
         }
         if (st.popStart !== null) {
           const q = (state.time - st.popStart) / 0.6
@@ -1002,6 +1006,55 @@
           g.beginPath(); g.moveTo(-r * 0.08, r * 0.55); g.lineTo(r * 0.08, r * 0.55); g.lineTo(0, r * 0.66); g.closePath(); g.fill()
           g.fillStyle = 'rgba(255,255,255,.7)'
           g.beginPath(); g.ellipse(-r * 0.2, -r * 0.28, r * 0.1, r * 0.16, -0.5, 0, Math.PI * 2); g.fill()
+        } else if (kind === 'jelly') {
+          // 水母：半透明伞盖 + 会摆动的触须
+          const r = size / 2
+          const wob = Math.sin(t * 2.2) * r * 0.05
+          const halo = g.createRadialGradient(0, -r * 0.1, r * 0.2, 0, -r * 0.1, r * 1.1)
+          halo.addColorStop(0, 'rgba(178,138,255,.30)')
+          halo.addColorStop(1, 'rgba(178,138,255,0)')
+          g.fillStyle = halo
+          circle(g, 0, -r * 0.1, r * 1.1)
+          // 触须
+          g.strokeStyle = 'rgba(198,160,248,.92)'
+          g.lineCap = 'round'
+          for (let i = 0; i < 5; i++) {
+            const x0 = (-0.46 + (i / 4) * 0.92) * r
+            // 触须长短、摆动相位各不相同，才像活物
+            const len = r * (0.86 + 0.14 * Math.sin(i * 1.7))
+            const sway = Math.sin(t * 2.6 + i * 0.9) * r * 0.22
+            g.lineWidth = Math.max(1.6, r * (0.075 + 0.012 * Math.sin(i * 2.1)))
+            g.beginPath()
+            g.moveTo(x0, r * 0.02)
+            g.bezierCurveTo(x0 + sway * 0.5, r * 0.3, x0 - sway, len * 0.62, x0 + sway * 0.85, len)
+            g.stroke()
+          }
+          // 伞盖
+          const bell = g.createLinearGradient(0, -r * 0.8, 0, r * 0.2)
+          bell.addColorStop(0, '#f6ddff')
+          bell.addColorStop(0.55, '#d9a8ff')
+          bell.addColorStop(1, '#b478f5')
+          g.fillStyle = bell
+          g.beginPath()
+          g.moveTo(-r * 0.86, r * 0.06 + wob)
+          g.bezierCurveTo(-r * 0.96, -r * 0.82, r * 0.96, -r * 0.82, r * 0.86, r * 0.06 + wob)
+          const sc = 6, step = (r * 1.72) / sc
+          for (let i = 0; i < sc; i++) {
+            const x1 = r * 0.86 - (i + 1) * step
+            g.quadraticCurveTo(r * 0.86 - i * step - step / 2, r * 0.06 + r * 0.24 + wob, x1, r * 0.06 + wob)
+          }
+          g.closePath()
+          g.fill()
+          // 高光
+          g.fillStyle = 'rgba(255,255,255,.55)'
+          g.beginPath(); g.ellipse(-r * 0.3, -r * 0.36, r * 0.2, r * 0.12, -0.5, 0, Math.PI * 2); g.fill()
+          // 表情
+          g.fillStyle = '#6b4a86'
+          circle(g, -r * 0.2, -r * 0.1, r * 0.07)
+          circle(g, r * 0.2, -r * 0.1, r * 0.07)
+          g.strokeStyle = '#6b4a86'
+          g.lineWidth = Math.max(1.3, r * 0.065)
+          g.beginPath(); g.arc(0, -r * 0.06, r * 0.13, 0.22 * Math.PI, 0.78 * Math.PI); g.stroke()
         }
       }
 
