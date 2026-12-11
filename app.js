@@ -1398,53 +1398,366 @@
         g.beginPath(); g.ellipse(w * 0.2, hgt * 0.9, w * 0.05, hgt * 0.03, -0.2, 0, Math.PI * 2); g.fill()
         g.fillStyle = '#3d8a9e'
         g.beginPath(); g.ellipse(w * 0.72, hgt * 0.915, w * 0.06, hgt * 0.035, 0.2, 0, Math.PI * 2); g.fill()
-        g.strokeStyle = '#ff8fb1'
-        g.lineWidth = Math.max(3, w * 0.006)
-        g.lineCap = 'round'
-        for (let i = 0; i < 3; i++) {
-          const bx = w * (0.32 + i * 0.035)
-          const by = hgt * 0.9
+        // 沙地纹理：波纹 + 碎石 + 礁石，让海底不那么空
+        g.strokeStyle = 'rgba(255, 245, 220, .35)'
+        g.lineWidth = Math.max(1.5, hgt * 0.004)
+        for (let i = 0; i < 7; i++) {
+          const rx = w * (0.06 + (i % 4) * 0.28) + (i % 2) * w * 0.05
+          const ry = hgt * (0.93 + (i % 3) * 0.022)
           g.beginPath()
-          g.moveTo(bx, by)
-          g.quadraticCurveTo(bx - 6, by - 26, bx - 12, by - 42)
-          g.moveTo(bx, by)
-          g.quadraticCurveTo(bx + 8, by - 24, bx + 14, by - 38)
+          g.moveTo(rx, ry)
+          g.quadraticCurveTo(rx + w * 0.03, ry - hgt * 0.008, rx + w * 0.06, ry)
+          g.stroke()
+        }
+        for (let i = 0; i < 12; i++) {
+          const px = w * (0.04 + (i * 0.083) % 0.92)
+          const py = hgt * (0.955 + (i % 4) * 0.011)
+          g.fillStyle = i % 3 ? 'rgba(120, 106, 92, .45)' : 'rgba(255, 255, 255, .35)'
+          g.beginPath(); g.ellipse(px, py, w * (0.006 + (i % 3) * 0.003), hgt * 0.008, 0, 0, Math.PI * 2); g.fill()
+        }
+        g.fillStyle = '#2a6b7d'
+        g.beginPath()
+        g.moveTo(w * 0.86, hgt)
+        g.bezierCurveTo(w * 0.85, hgt * 0.93, w * 0.9, hgt * 0.9, w * 0.94, hgt * 0.92)
+        g.lineTo(w, hgt * 0.94)
+        g.lineTo(w, hgt)
+        g.closePath()
+        g.fill()
+        g.fillStyle = 'rgba(255,255,255,.12)'
+        g.beginPath(); g.ellipse(w * 0.9, hgt * 0.935, w * 0.02, hgt * 0.008, -0.3, 0, Math.PI * 2); g.fill()
+        // 远处深色海草剪影（岸边）
+        g.strokeStyle = 'rgba(20, 96, 120, .55)'
+        g.lineCap = 'round'
+        for (let i = 0; i < 7; i++) {
+          const bx = w * (0.02 + i * 0.015)
+          const bh = hgt * (0.06 + (i % 3) * 0.02)
+          g.lineWidth = Math.max(2, w * 0.005)
+          g.beginPath()
+          g.moveTo(bx, hgt * 0.93)
+          g.quadraticCurveTo(bx - w * 0.012, hgt * 0.93 - bh * 0.6, bx + w * 0.006, hgt * 0.93 - bh)
           g.stroke()
         }
       }
-      function drawOceanAmbient(g) {
-        const t = state.time
-        // 海草
-        for (let i = 0; i < 4; i++) {
-          const baseX = state.w * (0.12 + i * 0.22)
-          const baseY = state.h * 0.94
-          const hgt = state.h * (0.13 + (i % 3) * 0.03)
-          g.strokeStyle = i % 2 ? 'rgba(58, 177, 120, .9)' : 'rgba(96, 205, 140, .85)'
-          g.lineWidth = Math.max(4, 8 - i)
-          g.lineCap = 'round'
+      // ---- 海底：更热闹的那一层 ----
+      function oceanRand(i) {
+        const x = Math.sin(i * 127.1 + 311.7) * 43758.5453
+        return x - Math.floor(x)
+      }
+
+      // 一丛海草：几片叶子各有高低，随水摆
+      function drawKelp(g, x, baseY, hgt, spread, phase, t, bright) {
+        const blades = 5
+        const c0 = bright ? '#8ff0b4' : '#4fbe86'
+        const c1 = bright ? '#2fae74' : '#1d7d5c'
+        for (let b = 0; b < blades; b++) {
+          const f = b / (blades - 1)
+          const bx = x + (f - 0.5) * spread
+          const bh = hgt * (0.55 + 0.45 * Math.sin(b * 1.9 + phase))
+          const sway = Math.sin(t * 1.1 + phase + f * 1.7) * bh * 0.17
+          const w0 = Math.max(4, spread * 0.17)
+          const grad = g.createLinearGradient(bx, baseY, bx + sway, baseY - bh)
+          grad.addColorStop(0, c1)
+          grad.addColorStop(1, c0)
+          g.fillStyle = grad
           g.beginPath()
-          g.moveTo(baseX, baseY)
-          for (let k = 1; k <= 5; k++) {
-            const f = k / 5
-            const sway = Math.sin(t * 1.2 + i * 1.7 + f * 2.2) * 14 * f
-            g.lineTo(baseX + sway, baseY - hgt * f)
-          }
+          g.moveTo(bx - w0, baseY)
+          g.quadraticCurveTo(bx - w0 * 0.6 + sway * 0.4, baseY - bh * 0.55, bx + sway, baseY - bh)
+          g.quadraticCurveTo(bx + w0 * 0.6 + sway * 0.4, baseY - bh * 0.55, bx + w0, baseY)
+          g.closePath()
+          g.fill()
+        }
+      }
+
+      // 珊瑚：扇形，几根肋从底座散开，肋端带小球
+      function drawCoral(g, x, baseY, size, color, t, phase) {
+        const ribs = 7
+        g.lineCap = 'round'
+        g.strokeStyle = color
+        g.fillStyle = color
+        g.beginPath()
+        g.ellipse(x, baseY, size * 0.22, size * 0.09, 0, Math.PI, Math.PI * 2)
+        g.fill()
+        for (let i = 0; i < ribs; i++) {
+          const f = i / (ribs - 1)
+          const ang = (-0.78 + f * 1.56) * Math.PI * 0.5
+          const len = size * (0.62 + 0.38 * Math.cos((f - 0.5) * Math.PI))
+          const sway = Math.sin(t * 0.9 + phase + i * 0.6) * size * 0.05
+          const tipX = x + Math.sin(ang) * len + sway
+          const tipY = baseY - Math.cos(ang) * len
+          g.lineWidth = Math.max(2, size * (0.09 - Math.abs(f - 0.5) * 0.05))
+          g.beginPath()
+          g.moveTo(x, baseY)
+          g.quadraticCurveTo(
+            x + Math.sin(ang) * len * 0.45 + sway * 0.4,
+            baseY - Math.cos(ang) * len * 0.55,
+            tipX, tipY
+          )
+          g.stroke()
+          g.fillStyle = color
+          circle(g, tipX, tipY, Math.max(1.8, size * 0.045))
+        }
+      }
+
+      // 海葵：一圈会摆的触手
+      function drawAnemone(g, x, baseY, r, color, t, phase) {
+        g.fillStyle = color
+        g.beginPath(); g.ellipse(x, baseY, r * 0.62, r * 0.3, 0, Math.PI, Math.PI * 2); g.fill()
+        g.strokeStyle = color
+        g.lineWidth = Math.max(2.5, r * 0.13)
+        g.lineCap = 'round'
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI - Math.PI
+          const sway = Math.sin(t * 1.6 + phase + i * 0.7) * 0.22
+          const len = r * (0.85 + 0.18 * Math.sin(i * 1.7))
+          g.beginPath()
+          g.moveTo(x, baseY - r * 0.06)
+          g.quadraticCurveTo(
+            x + Math.cos(a) * len * 0.55, baseY - r * 0.06 + Math.sin(a) * len * 0.55,
+            x + Math.cos(a + sway) * len, baseY - r * 0.02 + Math.sin(a + sway) * len
+          )
           g.stroke()
         }
-        // 小鱼
+      }
+
+      // 海星
+      function drawStarfish(g, x, y, r, rot, color) {
+        g.save()
+        g.translate(x, y)
+        g.rotate(rot)
+        const grad = g.createLinearGradient(-r, -r, r, r)
+        grad.addColorStop(0, color[0])
+        grad.addColorStop(1, color[1])
+        g.fillStyle = grad
+        g.beginPath()
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 - Math.PI / 2
+          const rad = i % 2 ? r * 0.42 : r
+          const px = Math.cos(ang) * rad
+          const py = Math.sin(ang) * rad
+          if (i === 0) g.moveTo(px, py)
+          else g.lineTo(px, py)
+        }
+        g.closePath()
+        g.fill()
+        g.fillStyle = 'rgba(255,255,255,.55)'
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2 - Math.PI / 2
+          circle(g, Math.cos(ang) * r * 0.62, Math.sin(ang) * r * 0.62, r * 0.07)
+        }
+        g.restore()
+      }
+
+      // 贝壳
+      function drawShell(g, x, y, r, rot, color) {
+        g.save()
+        g.translate(x, y)
+        g.rotate(rot)
+        g.fillStyle = color
+        g.beginPath()
+        g.moveTo(0, r * 0.5)
+        g.quadraticCurveTo(-r, -r * 0.1, 0, -r * 0.55)
+        g.quadraticCurveTo(r, -r * 0.1, 0, r * 0.5)
+        g.closePath()
+        g.fill()
+        g.strokeStyle = 'rgba(255,255,255,.55)'
+        g.lineWidth = Math.max(1, r * 0.08)
+        for (let i = -2; i <= 2; i++) {
+          g.beginPath()
+          g.moveTo(0, r * 0.45)
+          g.quadraticCurveTo(i * r * 0.34, r * 0.05, i * r * 0.5, -r * 0.42)
+          g.stroke()
+        }
+        g.restore()
+      }
+
+      // 鲨鱼：慢慢横穿画面，尾巴会摆
+      function drawShark(g, x, y, s, dir, t, phase) {
+        g.save()
+        g.translate(x, y)
+        g.scale(dir, 1)
+        const body = g.createLinearGradient(0, -s * 0.35, 0, s * 0.35)
+        body.addColorStop(0, 'rgba(46, 108, 138, .92)')
+        body.addColorStop(0.55, 'rgba(28, 78, 106, .92)')
+        body.addColorStop(1, 'rgba(206, 228, 238, .92)')
+        // 尾巴（可摆动）
+        g.save()
+        g.translate(-s * 0.62, 0)
+        g.rotate(Math.sin(t * 1.6 + phase) * 0.18)
+        g.fillStyle = 'rgba(26, 74, 100, .95)'
+        g.beginPath()
+        g.moveTo(0, 0)
+        g.lineTo(-s * 0.42, -s * 0.34)
+        g.quadraticCurveTo(-s * 0.2, 0, -s * 0.42, s * 0.3)
+        g.closePath()
+        g.fill()
+        g.restore()
+        // 身体
+        g.fillStyle = body
+        g.beginPath()
+        g.moveTo(s * 0.95, 0)
+        g.bezierCurveTo(s * 0.6, -s * 0.30, s * 0.06, -s * 0.34, -s * 0.52, -s * 0.16)
+        g.lineTo(-s * 0.66, 0)
+        g.lineTo(-s * 0.52, s * 0.15)
+        g.bezierCurveTo(s * 0.06, s * 0.30, s * 0.62, s * 0.24, s * 0.95, 0)
+        g.closePath()
+        g.fill()
+        // 背鳍
+        g.fillStyle = 'rgba(26, 74, 100, .95)'
+        g.beginPath()
+        g.moveTo(s * 0.05, -s * 0.3)
+        g.quadraticCurveTo(-s * 0.12, -s * 0.66, -s * 0.34, -s * 0.54)
+        g.quadraticCurveTo(-s * 0.2, -s * 0.3, -s * 0.16, -s * 0.24)
+        g.closePath()
+        g.fill()
+        // 胸鳍
+        g.beginPath()
+        g.moveTo(s * 0.2, s * 0.16)
+        g.quadraticCurveTo(s * 0.02, s * 0.5, -s * 0.16, s * 0.34)
+        g.quadraticCurveTo(s * 0.02, s * 0.2, s * 0.12, s * 0.14)
+        g.closePath()
+        g.fill()
+        // 鳃
+        g.strokeStyle = 'rgba(14, 52, 74, .55)'
+        g.lineWidth = Math.max(1.2, s * 0.022)
+        for (let i = 0; i < 3; i++) {
+          const gx = s * (0.3 - i * 0.07)
+          g.beginPath(); g.moveTo(gx, -s * 0.12); g.quadraticCurveTo(gx - s * 0.02, 0, gx, s * 0.08); g.stroke()
+        }
+        // 眼睛 + 微笑
+        g.fillStyle = '#ffffff'
+        circle(g, s * 0.66, -s * 0.06, s * 0.06)
+        g.fillStyle = '#12303f'
+        circle(g, s * 0.675, -s * 0.06, s * 0.032)
+        g.strokeStyle = 'rgba(16, 54, 76, .8)'
+        g.lineWidth = Math.max(1.4, s * 0.028)
+        g.beginPath(); g.arc(s * 0.78, s * 0.02, s * 0.1, 0.15 * Math.PI, 0.7 * Math.PI); g.stroke()
+        g.restore()
+      }
+
+      // 银色小鱼群
+      function drawFishSchool(g, t) {
+        const w = state.w, hgt = state.h
+        for (let i = 0; i < 7; i++) {
+          const dir = 1
+          const speed = 0.012 + (i % 3) * 0.002
+          const raw = i * 0.09 + t * speed
+          const x = (((raw % 1.2) + 1.2) % 1.2) * w - w * 0.1
+          const y = hgt * (0.16 + (i % 4) * 0.035) + Math.sin(t * 1.4 + i) * 7
+          const size = 15 + (i % 3) * 4
+          const wag = Math.sin(t * 6 + i) * 0.5
+          g.save()
+          g.translate(x, y)
+          g.globalAlpha = 0.85
+          g.fillStyle = 'rgba(226, 244, 252, .95)'
+          g.beginPath()
+          g.ellipse(0, 0, size * 0.46, size * 0.22, 0, 0, Math.PI * 2)
+          g.fill()
+          g.beginPath()
+          g.moveTo(-size * 0.4, 0)
+          g.lineTo(-size * 0.62, -size * 0.2 + wag * 2)
+          g.lineTo(-size * 0.62, size * 0.2 + wag * 2)
+          g.closePath()
+          g.fill()
+          g.fillStyle = 'rgba(40, 80, 110, .8)'
+          circle(g, size * 0.22, -size * 0.03, size * 0.045)
+          g.restore()
+        }
+        g.globalAlpha = 1
+      }
+
+      // 远处的两只小水母（背景氛围，不是贴纸）
+      function drawBgJelly(g, x, y, r, t, phase, hue) {
+        const bob = Math.sin(t * 0.9 + phase) * r * 0.12
+        const yy = y + bob
+        const halo = g.createRadialGradient(x, yy - r * 0.1, r * 0.1, x, yy - r * 0.1, r * 1.3)
+        halo.addColorStop(0, 'rgba(200, 170, 255, ' + (hue ? 0.22 : 0.16) + ')')
+        halo.addColorStop(1, 'rgba(200, 170, 255, 0)')
+        g.fillStyle = halo
+        circle(g, x, yy - r * 0.1, r * 1.3)
+        g.strokeStyle = 'rgba(214, 190, 255, .45)'
+        g.lineCap = 'round'
+        for (let i = 0; i < 4; i++) {
+          const x0 = x + (-0.34 + i * 0.23) * r
+          const sway = Math.sin(t * 1.5 + phase + i) * r * 0.16
+          g.lineWidth = Math.max(1.2, r * 0.08)
+          g.beginPath()
+          g.moveTo(x0, yy)
+          g.quadraticCurveTo(x0 + sway, yy + r * 0.5, x0 + sway * 0.6, yy + r * (0.9 + 0.12 * Math.sin(i * 1.7)))
+          g.stroke()
+        }
+        const bell = g.createLinearGradient(x, yy - r * 0.7, x, yy + r * 0.1)
+        bell.addColorStop(0, 'rgba(240, 224, 255, .55)')
+        bell.addColorStop(1, 'rgba(186, 140, 245, .55)')
+        g.fillStyle = bell
+        g.beginPath()
+        g.moveTo(x - r * 0.8, yy)
+        g.bezierCurveTo(x - r * 0.9, yy - r * 0.85, x + r * 0.9, yy - r * 0.85, x + r * 0.8, yy)
+        const sc = 5, stp = (r * 1.6) / sc
+        for (let i = 0; i < sc; i++) {
+          const x1 = x + r * 0.8 - (i + 1) * stp
+          g.quadraticCurveTo(x + r * 0.8 - i * stp - stp / 2, yy + r * 0.2, x1, yy)
+        }
+        g.closePath()
+        g.fill()
+      }
+
+      function drawOceanAmbient(g) {
+        const t = state.time
+        const w = state.w, hgt = state.h
+        // 远处的小水母
+        drawBgJelly(g, w * 0.18, hgt * (0.3 + Math.sin(t * 0.35) * 0.03), Math.min(w, hgt) * 0.045, t, 0.4, 0)
+        drawBgJelly(g, w * 0.78, hgt * (0.22 + Math.cos(t * 0.3) * 0.03), Math.min(w, hgt) * 0.032, t, 2.1, 1)
+        // 鲨鱼：约 34 秒横穿一次
+        const span = w + Math.min(w, hgt) * 2.2
+        const rawShark = ((t * 0.029 + 0.15) % 1.6) / 1.6
+        const sharkX = -span * 0.2 + rawShark * span * 1.4
+        drawShark(g, sharkX, hgt * 0.36 + Math.sin(t * 0.6) * hgt * 0.025, Math.min(w, hgt) * 0.085, 1, t, 0.8)
+        // 银色小鱼群
+        drawFishSchool(g, t)
+        // 远处珊瑚剪影（在沙地后面）
+        g.globalAlpha = 0.35
+        drawCoral(g, w * 0.07, hgt * 0.93, Math.min(w, hgt) * 0.13, '#0f5d7a', t, 0.3)
+        drawCoral(g, w * 0.94, hgt * 0.94, Math.min(w, hgt) * 0.11, '#0b4f6b', t, 1.7)
+        g.globalAlpha = 1
+        // 海草丛：深浅两层；窄屏少放几丛，避免挤成一团
+        const kelpBase = hgt * 0.945
+        const kUnit = Math.min(w, hgt)
+        const wide = w >= 560
+        const backKelp = wide ? 5 : 3
+        const frontKelp = wide ? 4 : 3
+        for (let i = 0; i < backKelp; i++) {
+          drawKelp(g, w * (0.05 + i * (wide ? 0.23 : 0.38)) + kUnit * 0.02, kelpBase - kUnit * 0.03,
+            kUnit * (0.16 + 0.07 * oceanRand(i)), kUnit * 0.09, i * 1.3, t, false)
+        }
+        for (let i = 0; i < frontKelp; i++) {
+          drawKelp(g, w * (wide ? 0.16 + i * 0.24 : 0.2 + i * 0.34), kelpBase + kUnit * 0.01,
+            kUnit * (0.2 + 0.08 * oceanRand(i + 9)), kUnit * 0.1, 2 + i * 1.1, t, true)
+        }
+        // 珊瑚、海葵
+        drawCoral(g, w * 0.2, hgt * 0.94, kUnit * 0.12, '#ff9db5', t, 0.9)
+        if (wide) drawCoral(g, w * 0.62, hgt * 0.95, kUnit * 0.1, '#ffc46b', t, 2.4)
+        else drawCoral(g, w * 0.72, hgt * 0.95, kUnit * 0.11, '#ffc46b', t, 2.4)
+        drawAnemone(g, w * 0.36, hgt * 0.955, kUnit * 0.055, '#ffb3d1', t, 1.2)
+        if (wide) drawAnemone(g, w * 0.83, hgt * 0.95, kUnit * 0.045, '#c9a6ff', t, 3.1)
+        // 海底小东西
+        drawStarfish(g, w * 0.28, hgt * 0.965, kUnit * 0.035, -0.3, ['#ffb347', '#ff7b54'])
+        drawStarfish(g, w * 0.7, hgt * 0.975, kUnit * 0.028, 0.4, ['#ffd166', '#f2a33c'])
+        drawShell(g, w * 0.48, hgt * 0.972, kUnit * 0.03, 0.2, '#ffe1e9')
+        drawShell(g, w * 0.93, hgt * 0.968, kUnit * 0.026, -0.3, '#d8ecff')
+        // 彩色小鱼（原来那三条）
         for (let i = 0; i < 3; i++) {
           const dir = i % 2 ? 1 : -1
           const speed = (0.018 + i * 0.006) * dir
           const raw = i * 0.37 + t * speed
-          const x = (((raw % 1) + 1) % 1) * state.w
-          const y = state.h * (0.24 + i * 0.17) + Math.sin(t * 1.1 + i) * 10
+          const x = (((raw % 1) + 1) % 1) * w
+          const y = hgt * (0.24 + i * 0.17) + Math.sin(t * 1.1 + i) * 10
           drawSmallFish(g, x, y, 26 + i * 6, dir, i)
         }
         // 气泡
         for (let i = 0; i < 16; i++) {
           const speed = 0.018 + (i % 4) * 0.006
-          const y = ((((i * 0.13 + 1 - t * speed) % 1) + 1) % 1) * state.h
-          const x = (((i * 0.29) % 1) * state.w) + Math.sin(t * 1.4 + i) * 8
+          const y = ((((i * 0.13 + 1 - t * speed) % 1) + 1) % 1) * hgt
+          const x = (((i * 0.29) % 1) * w) + Math.sin(t * 1.4 + i) * 8
           const r = 2 + (i % 4) * 1.4
           g.globalAlpha = 0.3 + (i % 3) * 0.12
           g.strokeStyle = 'rgba(255,255,255,.9)'
@@ -1456,46 +1769,6 @@
         g.globalAlpha = 1
       }
 
-      // 草地
-      function paintMeadow(g, w, hgt) {
-        const sky = g.createLinearGradient(0, 0, 0, hgt)
-        sky.addColorStop(0, '#bfe9ff')
-        sky.addColorStop(0.45, '#e6f8ff')
-        sky.addColorStop(0.78, '#fff6dd')
-        sky.addColorStop(1, '#fdf0d2')
-        g.fillStyle = sky
-        g.fillRect(0, 0, w, hgt)
-        const sx = w * 0.82
-        const sy = hgt * 0.17
-        const halo = g.createRadialGradient(sx, sy, 8, sx, sy, 150)
-        halo.addColorStop(0, 'rgba(255, 240, 160, .75)')
-        halo.addColorStop(1, 'rgba(255, 240, 160, 0)')
-        g.fillStyle = halo
-        g.beginPath(); g.arc(sx, sy, 150, 0, Math.PI * 2); g.fill()
-        g.fillStyle = '#ffe27a'
-        g.beginPath(); g.arc(sx, sy, 30, 0, Math.PI * 2); g.fill()
-        g.fillStyle = 'rgba(255,255,255,.6)'
-        circle(g, sx - 7, sy - 9, 10)
-        g.fillStyle = 'rgba(170, 222, 160, .55)'
-        hillShape(g, w, hgt, 0.76, 0.1)
-        g.fillStyle = 'rgba(133, 208, 126, .6)'
-        hillShape(g, w, hgt, 0.87, 0.13)
-        g.fillStyle = '#8bcf7d'
-        hillShape(g, w, hgt, 0.965, 0.08)
-        for (let i = 0; i < 20; i++) {
-          const x = ((i * 0.37) % 1) * w
-          const y = hgt * (0.9 + (i % 5) * 0.012)
-          g.fillStyle = i % 3 === 0 ? '#ffd93d' : i % 3 === 1 ? '#ff8ad8' : '#ffffff'
-          circle(g, x, y, 2 + (i % 3))
-        }
-        g.fillStyle = '#8a5a34'
-        g.fillRect(w * 0.08, hgt * 0.78, Math.max(6, w * 0.012), hgt * 0.1)
-        g.fillStyle = '#6bc46a'
-        const treeR = Math.min(w, hgt) * 0.05
-        circle(g, w * 0.086, hgt * 0.77, treeR)
-        circle(g, w * 0.062, hgt * 0.79, treeR * 0.75)
-        circle(g, w * 0.11, hgt * 0.79, treeR * 0.75)
-      }
       function drawMeadowAmbient(g) {
         const t = state.time
         for (let i = 0; i < 3; i++) {
