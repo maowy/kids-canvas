@@ -1769,6 +1769,45 @@
         g.globalAlpha = 1
       }
 
+      function paintMeadow(g, w, hgt) {
+        const sky = g.createLinearGradient(0, 0, 0, hgt)
+        sky.addColorStop(0, '#bfe9ff')
+        sky.addColorStop(0.45, '#e6f8ff')
+        sky.addColorStop(0.78, '#fff6dd')
+        sky.addColorStop(1, '#fdf0d2')
+        g.fillStyle = sky
+        g.fillRect(0, 0, w, hgt)
+        const sx = w * 0.82
+        const sy = hgt * 0.17
+        const halo = g.createRadialGradient(sx, sy, 8, sx, sy, 150)
+        halo.addColorStop(0, 'rgba(255, 240, 160, .75)')
+        halo.addColorStop(1, 'rgba(255, 240, 160, 0)')
+        g.fillStyle = halo
+        g.beginPath(); g.arc(sx, sy, 150, 0, Math.PI * 2); g.fill()
+        g.fillStyle = '#ffe27a'
+        g.beginPath(); g.arc(sx, sy, 30, 0, Math.PI * 2); g.fill()
+        g.fillStyle = 'rgba(255,255,255,.6)'
+        circle(g, sx - 7, sy - 9, 10)
+        g.fillStyle = 'rgba(170, 222, 160, .55)'
+        hillShape(g, w, hgt, 0.76, 0.1)
+        g.fillStyle = 'rgba(133, 208, 126, .6)'
+        hillShape(g, w, hgt, 0.87, 0.13)
+        g.fillStyle = '#8bcf7d'
+        hillShape(g, w, hgt, 0.965, 0.08)
+        for (let i = 0; i < 20; i++) {
+          const x = ((i * 0.37) % 1) * w
+          const y = hgt * (0.9 + (i % 5) * 0.012)
+          g.fillStyle = i % 3 === 0 ? '#ffd93d' : i % 3 === 1 ? '#ff8ad8' : '#ffffff'
+          circle(g, x, y, 2 + (i % 3))
+        }
+        g.fillStyle = '#8a5a34'
+        g.fillRect(w * 0.08, hgt * 0.78, Math.max(6, w * 0.012), hgt * 0.1)
+        g.fillStyle = '#6bc46a'
+        const treeR = Math.min(w, hgt) * 0.05
+        circle(g, w * 0.086, hgt * 0.77, treeR)
+        circle(g, w * 0.062, hgt * 0.79, treeR * 0.75)
+        circle(g, w * 0.11, hgt * 0.79, treeR * 0.75)
+      }
       function drawMeadowAmbient(g) {
         const t = state.time
         for (let i = 0; i < 3; i++) {
