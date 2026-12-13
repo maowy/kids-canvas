@@ -79,7 +79,7 @@
       hintMagic: '点一点画里的东西，它们会跳舞哦！',
       hintGame: '抓星星！点一下飞到亮亮的星星',
       hintClear: '画都飞走啦，点「撤销」还能找回来',
-      hintSaved: '画保存好啦，去下载里看看！',
+      hintSaved: '画保存好啦，A4 纸比例，去下载里看看！',
       hintSaveFail: '保存没成功，再点一次试试',
       hintSticker: '贴纸贴好啦！点「魔法」让它飞起来',
       hintErase: '擦掉啦',
@@ -152,7 +152,7 @@
       hintMagic: 'Tap anything you drew — it will dance!',
       hintGame: 'Catch the stars! Tap the glowing ones',
       hintClear: 'All gone! Tap Undo to bring them back',
-      hintSaved: 'Saved! Look in your downloads',
+      hintSaved: 'Saved as an A4 page — look in your downloads',
       hintSaveFail: 'Saving failed, please try again',
       hintSticker: 'Sticker placed! Tap Magic to make it fly',
       hintErase: 'Erased',
@@ -2774,14 +2774,41 @@
         if (opts.onSay) opts.onSay('hintClear')
         afterChange()
       }
+      // 保存成 A4 纸比例：按当前画布方向选竖版或横版，画作完整居中，四周留白边。
+      // A4 300dpi：竖版 2480×3508，横版 3508×2480；只改变导出，不改画布本身。
+      function makeA4Canvas() {
+        const portrait = state.h >= state.w
+        const pageW = portrait ? 2480 : 3508
+        const pageH = portrait ? 3508 : 2480
+        const page = document.createElement('canvas')
+        page.width = pageW
+        page.height = pageH
+        const g = page.getContext('2d')
+        if (!g) return page
+        g.fillStyle = '#ffffff'
+        g.fillRect(0, 0, pageW, pageH)
+        const margin = Math.round(Math.min(pageW, pageH) * 0.045)
+        const innerW = pageW - margin * 2
+        const innerH = pageH - margin * 2
+        const scale = Math.min(innerW / canvas.width, innerH / canvas.height)
+        const dw = Math.round(canvas.width * scale)
+        const dh = Math.round(canvas.height * scale)
+        const dx = Math.round((pageW - dw) / 2)
+        const dy = Math.round((pageH - dh) / 2)
+        g.imageSmoothingEnabled = true
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(canvas, 0, 0, canvas.width, canvas.height, dx, dy, dw, dh)
+        return page
+      }
       function saveImage() {
         try {
-          const url = canvas.toDataURL('image/png')
+          const page = makeA4Canvas()
+          const url = page.toDataURL('image/png')
           const now = new Date()
           const pad = (n) => String(n).padStart(2, '0')
           const a = document.createElement('a')
           a.href = url
-          a.download = 'kids-canvas-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '.png'
+          a.download = 'kids-canvas-A4-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '.png'
           a.click()
           if (opts.sfx) opts.sfx.save()
           if (opts.onSay) opts.onSay('hintSaved')
