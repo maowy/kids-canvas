@@ -325,6 +325,16 @@
         w: 0,
         h: 0,
         dockH: 0,
+        dockW: 0,
+        // 画布在屏幕上的实际落位：世界坐标 0..w/0..h 等比缩放进画布区域
+        // （scale/ox/oy），旋转 iPad 或底部/侧边工具栏切换时画作不会被拉伸。
+        cssW: 0,
+        cssH: 0,
+        scale: 1,
+        ox: 0,
+        oy: 0,
+        side: false,
+        penId: null,
         dpr: 1,
         night: false,
         scene: 'space',
@@ -2463,6 +2473,16 @@
         g.globalAlpha = 1
       }
 
+      // 在当前（世界坐标）变换下画出铺满屏幕的那张背景：屏幕上的 cover 背景换算回世界坐标，
+      // 这样放大镜里看到的星点/行星和外面同一位置完全对得上。
+      function drawCoverBgInWorld(g) {
+        const s = Math.max(state.cssW / state.w, state.cssH / state.h)
+        const k = state.scale || 1
+        const bw = state.w * s / k
+        const bh = state.h * s / k
+        g.drawImage(state.bg, (state.w - bw) / 2, (state.h - bh) / 2, bw, bh)
+      }
+
       // ---- 放大镜 ----
       function drawLoupe(g) {
         const L = state.loupe
@@ -2476,7 +2496,7 @@
         g.translate(L.x, L.y)
         g.scale(Z, Z)
         g.translate(-L.x, -L.y)
-        g.drawImage(state.bg, 0, 0, state.w, state.h)
+        drawCoverBgInWorld(g)
         drawAmbient(g)
         drawStrokes(g)
         drawStickers(g)
@@ -2532,10 +2552,18 @@
       // ---- 绘制 ----
       function draw() {
         const g = canvas.getContext('2d')
-        if (!g || !state.w) return
+        if (!g || !state.w || !state.cssW) return
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.clearRect(0, 0, canvas.width, canvas.height)
+        // 背景先按 cover 铺满整块屏幕（旋转后两侧的留边也有星空/海面，不是白条）
+        const bgScale = Math.max(state.cssW / state.w, state.cssH / state.h)
+        const bgW = state.w * bgScale
+        const bgH = state.h * bgScale
         g.setTransform(state.dpr, 0, 0, state.dpr, 0, 0)
-        g.clearRect(0, 0, state.w, state.h)
-        g.drawImage(state.bg, 0, 0, state.w, state.h)
+        g.drawImage(state.bg, (state.cssW - bgW) / 2, (state.cssH - bgH) / 2, bgW, bgH)
+        // 画作按世界坐标等比缩放到画布区域里，居中（不裁切、不拉伸）
+        const k = state.dpr * state.scale
+        g.setTransform(k, 0, 0, k, state.dpr * state.ox, state.dpr * state.oy)
         drawAmbient(g)
         drawStrokes(g)
         drawStickers(g)
@@ -2638,41 +2666,69 @@
           p.y *= sy
         }
       }
-      // 量一下底部面板占多高，把画布底部让出来
+      // 量一下工具面板占多大地方：竖屏/窄屏在底部（让出高度），
+      // 横屏/宽屏（iPad 横放、桌面宽窗）改到右侧（让出宽度），画布不至于被压成一条。
       function syncDockSpace() {
         const dock = root.querySelector('.kc-dock')
         if (!dock) return
+        const rr = root.getBoundingClientRect()
+        const wantSide = rr.width >= 960 && rr.width > rr.height * 1.12
+        if (wantSide !== state.side) {
+          state.side = wantSide
+          if (wantSide) root.setAttribute('data-side', '1')
+          else root.removeAttribute('data-side')
+        }
         const rb = root.getBoundingClientRect()
         const db = dock.getBoundingClientRect()
-        if (!db.height) return
-        const need = Math.round(rb.bottom - db.top)
-        if (Math.abs(need - state.dockH) < 1) return
-        state.dockH = need
-        root.style.setProperty('--kc-dock-h', need + 'px')
+        if (!db.width || !db.height) return
+        let needH = 0
+        let needW = 0
+        if (state.side) needW = Math.round(Math.max(0, rb.right - db.left))
+        else needH = Math.round(Math.max(0, rb.bottom - db.top))
+        if (needH !== state.dockH) {
+          state.dockH = needH
+          root.style.setProperty('--kc-dock-h', needH + 'px')
+        }
+        if (needW !== state.dockW) {
+          state.dockW = needW
+          root.style.setProperty('--kc-dock-w', needW + 'px')
+        }
       }
       function resize() {
         syncDockSpace()
         const rect = canvas.getBoundingClientRect()
-        let w = Math.round(rect.width)
-        let hgt = Math.round(rect.height)
-        if (!w || !hgt) {
-          w = Math.round(canvas.clientWidth)
-          hgt = Math.round(canvas.clientHeight)
+        let cssW = Math.round(rect.width)
+        let cssH = Math.round(rect.height)
+        if (!cssW || !cssH) {
+          cssW = Math.round(canvas.clientWidth)
+          cssH = Math.round(canvas.clientHeight)
         }
-        if (!w || !hgt) return
+        if (!cssW || !cssH) return
         const dpr = Math.min(2, window.devicePixelRatio || 1)
-        if (w === state.w && hgt === state.h && dpr === state.dpr) return
-        const sx = state.w ? w / state.w : 1
-        const sy = state.h ? hgt / state.h : 1
-        if (state.w && (Math.abs(sx - 1) > 0.001 || Math.abs(sy - 1) > 0.001)) scaleScene(sx, sy)
-        state.w = w
-        state.h = hgt
+        // 第一次拿到尺寸时把“世界”定成当前画布大小；之后旋转/换栏只改缩放与留边。
+        if (!state.w || !state.h) {
+          state.w = cssW
+          state.h = cssH
+        }
+        const fit = Math.min(cssW / state.w, cssH / state.h)
+        const ox = (cssW - state.w * fit) / 2
+        const oy = (cssH - state.h * fit) / 2
+        if (
+          cssW === state.cssW && cssH === state.cssH && dpr === state.dpr &&
+          fit === state.scale && ox === state.ox && oy === state.oy &&
+          canvas.width === Math.round(cssW * dpr) && canvas.height === Math.round(cssH * dpr)
+        ) return
+        state.cssW = cssW
+        state.cssH = cssH
         state.dpr = dpr
-        canvas.width = Math.round(w * dpr)
-        canvas.height = Math.round(hgt * dpr)
-        for (const it of state.texts) layoutText(it)
+        state.scale = fit
+        state.ox = ox
+        state.oy = oy
+        canvas.width = Math.round(cssW * dpr)
+        canvas.height = Math.round(cssH * dpr)
+        // 世界尺寸没变，文字排版的世界坐标约束也不变，不需要重新 layout
         paintBackground()
-        if (opts.onSize) opts.onSize(state.w, state.h)
+        if (opts.onSize) opts.onSize(state.w, state.h, { cssW: cssW, cssH: cssH, scale: fit, ox: ox, oy: oy })
       }
 
       // ---- 历史 / 状态 ----
@@ -2790,14 +2846,19 @@
         const margin = Math.round(Math.min(pageW, pageH) * 0.045)
         const innerW = pageW - margin * 2
         const innerH = pageH - margin * 2
-        const scale = Math.min(innerW / canvas.width, innerH / canvas.height)
-        const dw = Math.round(canvas.width * scale)
-        const dh = Math.round(canvas.height * scale)
+        // 只裁画作世界区域（旋转/侧栏导致屏幕有留边时，导出的还是一张完整的画）
+        const srcW = Math.max(1, state.w * state.scale * state.dpr)
+        const srcH = Math.max(1, state.h * state.scale * state.dpr)
+        const srcX = state.ox * state.dpr
+        const srcY = state.oy * state.dpr
+        const scale = Math.min(innerW / srcW, innerH / srcH)
+        const dw = Math.round(srcW * scale)
+        const dh = Math.round(srcH * scale)
         const dx = Math.round((pageW - dw) / 2)
         const dy = Math.round((pageH - dh) / 2)
         g.imageSmoothingEnabled = true
         g.imageSmoothingQuality = 'high'
-        g.drawImage(canvas, 0, 0, canvas.width, canvas.height, dx, dy, dw, dh)
+        g.drawImage(canvas, srcX, srcY, srcW, srcH, dx, dy, dw, dh)
         return page
       }
       function saveImage() {
@@ -2822,7 +2883,11 @@
       // ---- 涂鸦 / 擦除 / 交互 ----
       function localPoint(e) {
         const r = canvas.getBoundingClientRect()
-        return { x: e.clientX - r.left, y: e.clientY - r.top }
+        const k = state.scale || 1
+        return {
+          x: (e.clientX - r.left - state.ox) / k,
+          y: (e.clientY - r.top - state.oy) / k,
+        }
       }
       function paint(p) {
         const st = makeStroke(p, state.tool)
@@ -3098,10 +3163,15 @@
       // ---- 指针事件 ----
       function onPointerDown(e) {
         if (e.pointerType === 'mouse' && e.button !== 0) return
+        // 笔优先：Apple Pencil / 手写笔落在画布上时，忽略手掌和手指的触摸，免得误画
+        if (e.pointerType === 'touch' && state.penId !== null) return
+        if (e.pointerType === 'pen') state.penId = e.pointerId
         e.preventDefault()
         if (opts.sfx) opts.sfx.unlock()
         if (opts.trackEyes) opts.trackEyes(e.clientX, e.clientY)
         const p = localPoint(e)
+        // 点在画布留边（背景 cover 露出的部分）不算落笔
+        if (p.x < 0 || p.y < 0 || p.x > state.w || p.y > state.h) return
         if (state.loupe.active) {
           state.loupe.x = p.x
           state.loupe.y = p.y
@@ -3169,6 +3239,7 @@
         try { canvas.setPointerCapture(e.pointerId) } catch {}
       }
       function onPointerMove(e) {
+        if (e.pointerType === 'touch' && state.penId !== null) return
         if (opts.trackEyes) opts.trackEyes(e.clientX, e.clientY)
         const p = localPoint(e)
         if (state.loupe.active) {
@@ -3211,6 +3282,7 @@
         state.hover = null
       }
       function onPointerUp(e) {
+        if (state.penId === e.pointerId) state.penId = null
         if (state.adjustDrag && state.adjustDrag.pointerId === e.pointerId) {
           const d = state.adjustDrag
           if (d.moved) {
@@ -3411,6 +3483,24 @@
       }
       function load(data) {
         if (!data || data.v !== 1) return false
+        // 存档带自己的“世界”尺寸：换了朝向/屏幕比例打开时，沿用存档世界等比缩放显示，
+        // 不再把旧画按新屏幕比例拉扁。
+        if (data.w && data.h && isFinite(data.w) && isFinite(data.h)) {
+          const nw = clamp(Math.round(data.w), 1, 4096)
+          const nh = clamp(Math.round(data.h), 1, 4096)
+          if (nw !== state.w || nh !== state.h) {
+            state.w = nw
+            state.h = nh
+            if (state.cssW && state.cssH) {
+              const fit = Math.min(state.cssW / state.w, state.cssH / state.h)
+              state.scale = fit
+              state.ox = (state.cssW - state.w * fit) / 2
+              state.oy = (state.cssH - state.h * fit) / 2
+              paintBackground()
+              if (opts.onSize) opts.onSize(state.w, state.h, { cssW: state.cssW, cssH: state.cssH, scale: state.scale, ox: state.ox, oy: state.oy })
+            }
+          }
+        }
         const sx = data.w ? state.w / data.w : 1
         const sy = data.h ? state.h / data.h : 1
         let count = 0
@@ -4074,6 +4164,62 @@
   100% { transform: translateX(-50%) scale(1); }
 }
 
+/* iPad 横屏（宽且矮）：工具面板挪到右侧，画布用左侧近正方形区域，
+   不再被 190px 高的底栏压成一条。竖屏/手机仍是底部面板。 */
+.kc-root[data-side="1"] .kc-canvas {
+  width: calc(100% - var(--kc-dock-w, 0px));
+  height: 100%;
+}
+.kc-root[data-side="1"] .kc-top { right: calc(var(--kc-dock-w, 0px) + 12px); }
+.kc-root[data-side="1"] .kc-score { left: calc((100% - var(--kc-dock-w, 0px)) / 2); }
+.kc-root[data-side="1"] .kc-zoomctl { right: calc(var(--kc-dock-w, 0px) + 10px); }
+.kc-root[data-side="1"] .kc-dock {
+  left: auto;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: clamp(300px, 32%, 360px);
+  padding: 14px 12px 14px 14px;
+  border-radius: 24px;
+  align-items: stretch;
+  overflow: visible;
+}
+.kc-root[data-side="1"] .kc-dock-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+.kc-root[data-side="1"] .kc-mascot { width: 54px; height: 54px; }
+.kc-root[data-side="1"] .kc-controls {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-right: 2px;
+}
+.kc-root[data-side="1"] .kc-controls::-webkit-scrollbar { display: none; }
+.kc-root[data-side="1"] .kc-row {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding-bottom: 0;
+  row-gap: 6px;
+}
+.kc-root[data-side="1"] .kc-bubble {
+  left: auto;
+  right: calc(100% + 12px);
+  bottom: auto;
+  top: 78px;
+  width: max-content;
+  max-width: 240px;
+  border-radius: 16px 16px 4px 16px;
+  transform-origin: 100% 30%;
+  transform: translateX(6px) scale(.97);
+}
+.kc-root[data-side="1"] .kc-bubble.is-on { transform: none; }
+
 @container kc (max-width: 760px) {
   .kc-brand-name { display: none; }
   .kc-brand { padding: 0 10px; }
@@ -4172,7 +4318,7 @@
         const [loupeZoom, setLoupeZoom] = useState(2.5)
         const [stampScale, setStampScaleState] = useState(1)
         const [editing, setEditing] = useState(null)
-        const [view, setView] = useState({ w: 0, h: 0 })
+        const [view, setView] = useState({ w: 0, h: 0, cssW: 0, cssH: 0, scale: 1, ox: 0, oy: 0 })
         const [scene, setSceneState] = useState(() => {
           try {
             const saved = window.localStorage.getItem(SCENE_KEY)
@@ -4229,7 +4375,13 @@
         opts.onCelebrate = (n) => say('hintCelebrate', n)
         opts.onSelectRatio = (ratio) => { if (ratio != null) setStampScaleState(ratio) }
         opts.onTextPoint = (x, y) => setEditing({ x, y, value: '' })
-        opts.onSize = (w, hgt) => setView((v) => (v.w === w && v.h === hgt ? v : { w, h: hgt }))
+        opts.onSize = (w, hgt, info) => {
+          const next = { w, h: hgt, cssW: info.cssW, cssH: info.cssH, scale: info.scale, ox: info.ox, oy: info.oy }
+          setView((v) => (
+            v.w === next.w && v.h === next.h && v.cssW === next.cssW && v.cssH === next.cssH &&
+            v.scale === next.scale && v.ox === next.ox && v.oy === next.oy ? v : next
+          ))
+        }
         opts.trackEyes = look
         opts.onFlush = saveNow
 
@@ -4650,8 +4802,8 @@
           editing ? h('div', {
             className: 'kc-textedit',
             style: {
-              left: clamp(editing.x, 150, Math.max(150, view.w - 150)),
-              top: clamp(editing.y, 60, Math.max(60, view.h - 170)),
+              left: clamp(view.scale ? editing.x * view.scale + view.ox : editing.x, 150, Math.max(150, (view.cssW || view.w) - 150)),
+              top: clamp(view.scale ? editing.y * view.scale + view.oy : editing.y, 60, Math.max(60, (view.cssH || view.h) - 170)),
             },
           },
             h('input', {

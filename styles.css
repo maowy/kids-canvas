@@ -107,3 +107,28 @@ body .kc-mode, body .kc-modes { flex: none; }
     animation: none !important;
   }
 }
+
+/* 安全区已经由面板的 bottom/right 偏移让出，面板内部不要再叠一次 bottom 安全区 */
+body .kc-dock { padding-bottom: 8px; }
+
+/* iPad 这类大触屏：按钮再大一号，小朋友更好点 */
+@media (pointer: coarse) and (min-width: 700px) {
+  body .kc-iconbtn { width: 46px; height: 46px; }
+  body .kc-mode { height: 46px; }
+  body .kc-swatch { width: 40px; height: 40px; }
+  body .kc-chip { width: 40px; height: 40px; }
+  body .kc-stamp { width: 42px; height: 42px; font-size: 21px; }
+  body .kc-scenebtn { width: 40px; height: 40px; font-size: 18px; }
+  body .kc-bgcolor { width: 34px; height: 34px; }
+  body .kc-segbtn { height: 38px; }
+  body .kc-zoombtn { width: 42px; height: 42px; }
+  body .kc-textbtn { width: 42px; height: 42px; }
+  body .kc-row-label { font-size: 13px; }
+  body .kc-bubble { font-size: 15px; }
+}
+
+/* 横屏侧边面板：贴纸/背景行允许换行，行高按按钮大小自然排布 */
+@media (pointer: coarse) and (min-width: 700px) {
+  body .kc-root[data-side="1"] .kc-row { gap: 6px; row-gap: 6px; }
+  body .kc-root[data-side="1"] .kc-controls { gap: 8px; }
+}
