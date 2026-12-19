@@ -112,7 +112,7 @@ body .kc-mode, body .kc-modes { flex: none; }
 body .kc-dock { padding-bottom: 8px; }
 
 /* iPad 这类大触屏：按钮再大一号，小朋友更好点 */
-@media (pointer: coarse) and (min-width: 700px) {
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 600px) {
   body .kc-iconbtn { width: 46px; height: 46px; }
   body .kc-mode { height: 46px; }
   body .kc-swatch { width: 40px; height: 40px; }
@@ -128,7 +128,7 @@ body .kc-dock { padding-bottom: 8px; }
 }
 
 /* 横屏侧边面板：贴纸/背景行允许换行，行高按按钮大小自然排布 */
-@media (pointer: coarse) and (min-width: 700px) {
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 600px) {
   body .kc-root[data-side="1"] .kc-row { gap: 6px; row-gap: 6px; }
   body .kc-root[data-side="1"] .kc-controls { gap: 8px; }
 }
