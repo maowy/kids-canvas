@@ -14,6 +14,14 @@
     // ---------------- 文案 ----------------
     const ZH = {
       title: '小画家',
+      panelTitle: '画具盒',
+      panelSubtitle: '颜色、画笔、贴纸都在这儿',
+      tabsLabel: '工具分类',
+      tabBrush: '画笔',
+      tabSticker: '贴纸',
+      tabScene: '背景',
+      deskTipUndo: '撤销：Ctrl / ⌘ + Z',
+      deskTipSave: '保存：右上角下载按钮，导出 A4 图画',
       modesLabel: '玩法',
       modeDraw: '画画',
       modeMagic: '魔法',
@@ -28,6 +36,7 @@
       soundOff: '打开声音',
       save: '保存图画',
       colorsLabel: '颜色',
+      brushToolsLabel: '画笔',
       rainbow: '彩虹笔',
       colorRed: '红色', colorOrange: '橙色', colorYellow: '黄色', colorGreen: '绿色',
       colorTeal: '青色', colorBlue: '蓝色', colorPurple: '紫色', colorPink: '粉色', colorBrown: '棕色',
@@ -87,6 +96,14 @@
     }
     const EN = {
       title: 'Little painter',
+      panelTitle: 'Art box',
+      panelSubtitle: 'Colours, brushes and stickers',
+      tabsLabel: 'Tool groups',
+      tabBrush: 'Brush',
+      tabSticker: 'Stickers',
+      tabScene: 'Backdrop',
+      deskTipUndo: 'Undo: Ctrl / ⌘ + Z',
+      deskTipSave: 'Save: download button at the top (A4 page)',
       modesLabel: 'Play modes',
       modeDraw: 'Draw',
       modeMagic: 'Magic',
@@ -101,6 +118,7 @@
       soundOff: 'Unmute sound',
       save: 'Save picture',
       colorsLabel: 'Colors',
+      brushToolsLabel: 'Brush',
       rainbow: 'Rainbow crayon',
       colorRed: 'Red', colorOrange: 'Orange', colorYellow: 'Yellow', colorGreen: 'Green',
       colorTeal: 'Teal', colorBlue: 'Blue', colorPurple: 'Purple', colorPink: 'Pink', colorBrown: 'Brown',
@@ -2672,7 +2690,14 @@
         const dock = root.querySelector('.kc-dock')
         if (!dock) return
         const rr = root.getBoundingClientRect()
-        const wantSide = rr.width >= 960 && rr.width > rr.height * 1.12
+        const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        // 手机（竖握或横握）单独一套布局：底部标签面板；横握时面板挪到右侧。
+        const isPhone = coarse && (rr.width <= 600 || rr.height <= 500)
+        if (isPhone) root.setAttribute('data-phone', '1')
+        else root.removeAttribute('data-phone')
+        const wantSide = isPhone
+          ? rr.width >= 640 && rr.height <= 500 && rr.width > rr.height * 1.35
+          : rr.width >= 960 && rr.width > rr.height * 1.12
         if (wantSide !== state.side) {
           state.side = wantSide
           if (wantSide) root.setAttribute('data-side', '1')
@@ -4275,6 +4300,129 @@
   .kc-mascot svg, .kc-eye, .kc-score { animation: none; }
   .kc-root * { transition-duration: .01ms !important; }
 }
+/* ---------- 桌面端工作室面板 & 手机端标签面板 ---------- */
+.kc-dock-head { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
+.kc-panel-title { display: none; flex-direction: column; gap: 2px; min-width: 0; }
+.kc-panel-title strong { font-size: 16px; font-weight: 700; letter-spacing: .5px; color: var(--dsw-alias-label-primary); }
+.kc-panel-title span { font-size: 12px; line-height: 1.3; color: var(--kc-ink-2); }
+.kc-tabs { display: none; }
+.kc-row-label--section { display: none; }
+.kc-row-break { display: none; }
+.kc-desk-tip { display: none; }
+
+/* 电脑端（鼠标）：右侧是一整列“画具盒”，面板带标题和分区标签，颜色排成一行，底部留操作提示 */
+@media (pointer: fine) {
+  .kc-root[data-side="1"] .kc-dock { width: min(440px, 45vw); padding: 16px 14px 16px 16px; }
+  .kc-root[data-side="1"] .kc-dock-head { padding-bottom: 2px; }
+  .kc-root[data-side="1"] .kc-panel-title { display: flex; }
+  .kc-root[data-side="1"] .kc-row-label--section { display: inline-block; }
+  .kc-root[data-side="1"] .kc-row-label { min-width: 26px; }
+  .kc-root[data-side="1"] .kc-controls { gap: 12px; padding-right: 2px; }
+  .kc-root[data-side="1"] .kc-row { row-gap: 8px; }
+  .kc-root[data-side="1"] .kc-row--colors { gap: 5px; }
+  .kc-root[data-side="1"] .kc-row-break { display: block; flex-basis: 100%; width: 0; height: 0; }
+  .kc-root[data-side="1"] .kc-row--tools > .kc-row-break + .kc-sep { display: none; }
+  .kc-root[data-side="1"] .kc-desk-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--dsw-alias-bg-layer-2);
+    box-shadow: inset 0 0 0 1px var(--kc-line);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--kc-ink-2);
+  }
+  .kc-root[data-side="1"] .kc-desk-tip span:first-child { color: var(--dsw-alias-label-primary); font-weight: 600; }
+}
+
+/* 侧栏变宽后顶部空间变小，窄一点的电脑窗口收掉文字、只留图标 */
+@container kc (max-width: 1120px) {
+  .kc-root[data-side="1"] .kc-brand-name { display: none; }
+  .kc-root[data-side="1"] .kc-brand { padding: 0 10px; }
+  .kc-root[data-side="1"] .kc-iconbtn.kc-iconbtn--label { width: 36px; padding: 0; }
+  .kc-root[data-side="1"] .kc-iconbtn-text { display: none; }
+}
+
+/* 手机：底部只留一条带标签的面板，一次只显示当前分类，不再四条横滚挤在一起 */
+.kc-root[data-phone="1"] .kc-dock { padding: 7px 10px 8px; }
+.kc-root[data-phone="1"] .kc-dock-head { display: none; }
+.kc-root[data-phone="1"] .kc-dock-card { gap: 0; }
+.kc-root[data-phone="1"] .kc-controls { gap: 6px; width: 100%; }
+.kc-root[data-phone="1"]:not([data-side="1"]) .kc-controls { min-height: 171px; }
+.kc-root[data-phone="1"] .kc-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  width: 100%;
+  border-radius: 13px;
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: inset 0 0 0 1px var(--kc-line);
+}
+.kc-root[data-phone="1"] .kc-tab {
+  flex: 1;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--kc-ink-2);
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.kc-root[data-phone="1"] .kc-tab[aria-pressed="true"] {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: inset 0 0 0 1.5px #ffb03a, 0 1px 2px rgba(22, 32, 64, .12);
+}
+.kc-root[data-phone="1"] .kc-controls > .kc-row { display: none; }
+.kc-root[data-phone="1"] .kc-row-label { display: none; }
+.kc-root[data-phone="1"][data-phone-tab="brush"] .kc-controls > .kc-row--colors,
+.kc-root[data-phone="1"][data-phone-tab="brush"] .kc-controls > .kc-row--tools,
+.kc-root[data-phone="1"][data-phone-tab="sticker"] .kc-controls > .kc-stamps,
+.kc-root[data-phone="1"][data-phone-tab="scene"] .kc-controls > .kc-scenes { display: flex; }
+.kc-root[data-phone="1"] .kc-controls > .kc-row--tools,
+.kc-root[data-phone="1"] .kc-controls > .kc-stamps,
+.kc-root[data-phone="1"] .kc-controls > .kc-scenes { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+
+/* 手机竖握：画笔一栏拆成两行——第一行粗细/橡皮，第二行调整/写字 */
+.kc-root[data-phone="1"] .kc-row-break { display: block; flex-basis: 100%; width: 0; height: 0; }
+
+/* 竖握手机：颜色十格均匀铺满一行；横握时会落在右侧面板里，保持可横滚 */
+@container kc (max-width: 560px) {
+  .kc-root[data-phone="1"][data-phone-tab="brush"] .kc-controls > .kc-row--colors {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+    align-items: center;
+    overflow: visible;
+    padding: 1px 2px;
+  }
+  .kc-root[data-phone="1"][data-phone-tab="brush"] .kc-controls > .kc-row--colors > .kc-swatch {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    transform: none;
+  }
+  .kc-root[data-phone="1"][data-phone-tab="brush"] .kc-controls > .kc-row--colors > .kc-swatch[aria-pressed="true"] {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1), 0 0 0 4px var(--swatch, #ff7a59), inset 0 0 0 1px rgba(20, 20, 40, .1);
+  }
+}
+
+/* 手机横握：面板在右侧，顶部只留紧凑的模式和图标 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .kc-root[data-phone="1"][data-side="1"] .kc-brand { display: none; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-top { gap: 4px; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-modes { padding: 2px; gap: 1px; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-mode { height: 34px; padding: 0 9px; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-mode-text,
+  .kc-root[data-phone="1"][data-side="1"] .kc-iconbtn-text { display: none; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-iconbtn { width: 34px; height: 34px; }
+  .kc-root[data-phone="1"][data-side="1"] .kc-top-tools { padding: 2px; gap: 0; }
+}
 `
 
     // ---------------- React 面板 ----------------
@@ -4315,6 +4463,7 @@
         const [hasArt, setHasArt] = useState(false)
         const [bubble, setBubble] = useState({ text: '', on: false })
         const [loupe, setLoupe] = useState(false)
+        const [phoneTab, setPhoneTab] = useState('brush')
         const [loupeZoom, setLoupeZoom] = useState(2.5)
         const [stampScale, setStampScaleState] = useState(1)
         const [editing, setEditing] = useState(null)
@@ -4613,7 +4762,18 @@
             h('span', { className: 'kc-score-label' }, t('gameScore')))
           : null
 
-        const colorRow = h('div', { className: 'kc-row', role: 'group', 'aria-label': t('colorsLabel') },
+        const tabs = h('div', { className: 'kc-tabs', role: 'group', 'aria-label': t('tabsLabel') },
+          [['brush', t('tabBrush')], ['sticker', t('tabSticker')], ['scene', t('tabScene')]].map(([id, label]) =>
+            h('button', {
+              key: id,
+              type: 'button',
+              className: 'kc-tab' + (phoneTab === id ? ' is-on' : ''),
+              'aria-pressed': phoneTab === id,
+              onClick: () => setPhoneTab(id),
+            }, label)))
+
+        const colorRow = h('div', { className: 'kc-row kc-row--colors', role: 'group', 'aria-label': t('colorsLabel') },
+          h('span', { className: 'kc-row-label kc-row-label--section' }, t('colorsLabel')),
           COLORS.map((c) => h('button', {
             key: c.id,
             type: 'button',
@@ -4658,7 +4818,8 @@
             h(Glyph, { name: 'text', size: 15 }),
             h('span', null, t('textTool'))))
 
-        const toolRow = h('div', { className: 'kc-row', role: 'group', 'aria-label': t('toolsLabel') },
+        const toolRow = h('div', { className: 'kc-row kc-row--tools', role: 'group', 'aria-label': t('toolsLabel') },
+          h('span', { className: 'kc-row-label kc-row-label--section' }, t('brushToolsLabel')),
           SIZES.map((sz) => h('button', {
             key: sz.value,
             type: 'button',
@@ -4690,6 +4851,7 @@
             },
               h(Glyph, { name: 'eraser', size: 15 }),
               h('span', null, t('fineEraser')))),
+          h('span', { className: 'kc-row-break' }),
           h('span', { className: 'kc-sep' }),
           adjustGroup,
           h('span', { className: 'kc-sep' }),
@@ -4744,7 +4906,11 @@
             onClick: () => { sound.unlock(); setSceneState('solid:' + c.value) },
           })))
 
-        return h('div', { className: 'kc-root' + (loupe ? ' is-loupe' : ''), ref: rootRef },
+        const deskTip = h('div', { className: 'kc-desk-tip' },
+          h('span', null, t('deskTipUndo')),
+          h('span', null, t('deskTipSave')))
+
+        return h('div', { className: 'kc-root' + (loupe ? ' is-loupe' : ''), ref: rootRef, 'data-phone-tab': phoneTab },
           h('style', null, CSS),
           h('canvas', {
             ref: canvasRef,
@@ -4861,9 +5027,13 @@
           scoreChip,
           h('footer', { className: 'kc-dock' },
             h('div', { className: 'kc-dock-card' },
-              h('div', { className: 'kc-mascot', ref: mascotRef },
-                h(Mascot, { pupilL, pupilR })),
-              h('div', { className: 'kc-controls' }, colorRow, toolRow, stampRow, sceneRow),
+              h('div', { className: 'kc-dock-head' },
+                h('div', { className: 'kc-mascot', ref: mascotRef },
+                  h(Mascot, { pupilL, pupilR })),
+                h('div', { className: 'kc-panel-title' },
+                  h('strong', null, t('panelTitle')),
+                  h('span', null, t('panelSubtitle')))),
+              h('div', { className: 'kc-controls' }, tabs, colorRow, toolRow, stampRow, sceneRow, deskTip),
               h('div', {
                 className: 'kc-bubble' + (bubble.on ? ' is-on' : ''),
                 role: 'status',
