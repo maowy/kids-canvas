@@ -10,10 +10,13 @@
     const PANEL = 'kids-canvas'
     const STORE = 'dsh-kids-canvas:v1'
     const MUTE_STORE = 'dsh-kids-canvas:muted'
+    const AUTO_HIDE_MS = 8000
 
     // ---------------- 文案 ----------------
     const ZH = {
       title: '小画家',
+      openTools: '工具',
+      openToolsLabel: '打开工具面板',
       panelTitle: '画具盒',
       panelSubtitle: '颜色、画笔、贴纸都在这儿',
       tabsLabel: '工具分类',
@@ -96,6 +99,8 @@
     }
     const EN = {
       title: 'Little painter',
+      openTools: 'Tools',
+      openToolsLabel: 'Open the tools panel',
       panelTitle: 'Art box',
       panelSubtitle: 'Colours, brushes and stickers',
       tabsLabel: 'Tool groups',
@@ -2703,13 +2708,13 @@
           if (wantSide) root.setAttribute('data-side', '1')
           else root.removeAttribute('data-side')
         }
-        const rb = root.getBoundingClientRect()
-        const db = dock.getBoundingClientRect()
-        if (!db.width || !db.height) return
+        // 用布局偏移而不是 getBoundingClientRect：面板收起时是 transform 滑出去的，
+        // 滑动中的矩形位置会把画布缩错。
+        if (!dock.offsetWidth || !dock.offsetHeight) return
         let needH = 0
         let needW = 0
-        if (state.side) needW = Math.round(Math.max(0, rb.right - db.left))
-        else needH = Math.round(Math.max(0, rb.bottom - db.top))
+        if (state.side) needW = Math.round(Math.max(0, root.clientWidth - dock.offsetLeft))
+        else needH = Math.round(Math.max(0, root.clientHeight - dock.offsetTop))
         if (needH !== state.dockH) {
           state.dockH = needH
           root.style.setProperty('--kc-dock-h', needH + 'px')
@@ -3811,7 +3816,7 @@
   /* canvas 是替换元素：只写 inset 不会改变它的盒子，必须显式给宽高，
      否则盒子会停在旧的 buffer 尺寸上，点击坐标就跟着错。 */
   width: 100%;
-  height: calc(100% - var(--kc-dock-h, 0px));
+  height: 100%;
   display: block;
   touch-action: none;
   cursor: crosshair;
@@ -4192,7 +4197,7 @@
 /* iPad 横屏（宽且矮）：工具面板挪到右侧，画布用左侧近正方形区域，
    不再被 190px 高的底栏压成一条。竖屏/手机仍是底部面板。 */
 .kc-root[data-side="1"] .kc-canvas {
-  width: calc(100% - var(--kc-dock-w, 0px));
+  width: 100%;
   height: 100%;
 }
 .kc-root[data-side="1"] .kc-top { right: calc(var(--kc-dock-w, 0px) + 12px); }
@@ -4423,6 +4428,67 @@
   .kc-root[data-phone="1"][data-side="1"] .kc-iconbtn { width: 34px; height: 34px; }
   .kc-root[data-phone="1"][data-side="1"] .kc-top-tools { padding: 2px; gap: 0; }
 }
+
+/* 面板收起 / 自动隐藏：面板滑出屏幕，画布占满，只留一个「工具」小按钮 */
+.kc-dock {
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s linear 0s;
+}
+.kc-root[data-dock-hidden="1"] .kc-dock {
+  transform: translateY(calc(100% + 24px));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s linear .28s;
+}
+.kc-root[data-side="1"][data-dock-hidden="1"] .kc-dock { transform: translateX(calc(100% + 24px)); }
+.kc-root[data-dock-hidden="1"] .kc-dock-card { pointer-events: none; }
+.kc-root[data-dock-hidden="1"] .kc-canvas { width: 100%; height: 100%; }
+.kc-root[data-dock-hidden="1"] .kc-top { right: 12px; }
+.kc-root[data-dock-hidden="1"] .kc-score { left: 50%; }
+.kc-root[data-dock-hidden="1"] .kc-zoomctl { right: 12px; }
+
+.kc-root button.kc-dock-toggle {
+  position: absolute;
+  z-index: 7;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  touch-action: manipulation;
+  background: var(--kc-surface);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: inset 0 0 0 1px var(--kc-line), var(--kc-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px) scale(.96);
+  transition: opacity .18s ease, transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .24s;
+}
+.kc-root[data-dock-hidden="1"] button.kc-dock-toggle {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .18s ease, transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s linear 0s;
+}
+.kc-root button.kc-dock-toggle:hover { background: var(--dsw-alias-bg-layer-1); }
+.kc-root button.kc-dock-toggle:active { transform: scale(.94); }
+.kc-root[data-side="1"] button.kc-dock-toggle {
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%) translateX(8px) scale(.96);
+}
+.kc-root[data-side="1"][data-dock-hidden="1"] button.kc-dock-toggle { transform: translateY(-50%); }
+.kc-root[data-side="1"] button.kc-dock-toggle:active { transform: translateY(-50%) scale(.94); }
 `
 
     // ---------------- React 面板 ----------------
@@ -4463,6 +4529,7 @@
         const [hasArt, setHasArt] = useState(false)
         const [bubble, setBubble] = useState({ text: '', on: false })
         const [loupe, setLoupe] = useState(false)
+        const [dockHidden, setDockHidden] = useState(false)
         const [phoneTab, setPhoneTab] = useState('brush')
         const [loupeZoom, setLoupeZoom] = useState(2.5)
         const [stampScale, setStampScaleState] = useState(1)
@@ -4575,6 +4642,76 @@
           const engine = engineRef.current
           if (engine) engine.setLoupe(loupe)
         }, [loupe])
+
+        // 闲置一会儿自动收起面板，把整块画布让出来；点「工具」再展开。
+        useEffect(() => {
+          const root = rootRef.current
+          if (!root || dockHidden || editing || loupe) return undefined
+          let timer = 0
+          const pointers = new Set()
+          const dock = root.querySelector('.kc-dock')
+          const clear = () => {
+            if (timer) { window.clearTimeout(timer); timer = 0 }
+          }
+          const schedule = (delay) => {
+            clear()
+            timer = window.setTimeout(hide, delay || AUTO_HIDE_MS)
+          }
+          const hide = () => {
+            if (pointers.size) return
+            const active = document.activeElement
+            const inDock = !!(active && dock && dock.contains(active))
+            const keepFocus = inDock && active.matches && active.matches(':focus-visible')
+            if (inDock && !keepFocus) {
+              try { active.blur() } catch {}
+            }
+            setDockHidden(true)
+            // 键盘/辅助操作还停在面板里时，把焦点交给「工具」按钮，收起但不丢位置。
+            if (keepFocus) {
+              window.setTimeout(() => {
+                const toggle = root.querySelector('.kc-dock-toggle')
+                if (toggle && root.getAttribute('data-dock-hidden') === '1') {
+                  try { toggle.focus({ preventScroll: true }) } catch {}
+                }
+              }, 40)
+            }
+          }
+          const bump = () => { if (!pointers.size) schedule() }
+          const onDown = (e) => {
+            pointers.add(e.pointerId)
+            clear()
+            // 一碰画布就收起面板：画布本身一直占满，不缩放也不挪动画作
+            if (e.target === canvasRef.current) setDockHidden(true)
+          }
+          const onUp = (e) => { pointers.delete(e.pointerId); if (!pointers.size) schedule() }
+          const onVisibility = () => { clear(); if (!document.hidden) schedule() }
+          root.addEventListener('pointerdown', onDown, true)
+          window.addEventListener('pointerup', onUp, true)
+          window.addEventListener('pointercancel', onUp, true)
+          window.addEventListener('keydown', bump, true)
+          if (dock) {
+            dock.addEventListener('pointerenter', bump)
+            dock.addEventListener('pointermove', bump)
+            dock.addEventListener('wheel', bump, { passive: true })
+            dock.addEventListener('focusin', bump)
+          }
+          document.addEventListener('visibilitychange', onVisibility)
+          schedule()
+          return () => {
+            clear()
+            root.removeEventListener('pointerdown', onDown, true)
+            window.removeEventListener('pointerup', onUp, true)
+            window.removeEventListener('pointercancel', onUp, true)
+            window.removeEventListener('keydown', bump, true)
+            if (dock) {
+              dock.removeEventListener('pointerenter', bump)
+              dock.removeEventListener('pointermove', bump)
+              dock.removeEventListener('wheel', bump)
+              dock.removeEventListener('focusin', bump)
+            }
+            document.removeEventListener('visibilitychange', onVisibility)
+          }
+        }, [dockHidden, editing, loupe])
 
         useEffect(() => {
           const engine = engineRef.current
@@ -4910,7 +5047,23 @@
           h('span', null, t('deskTipUndo')),
           h('span', null, t('deskTipSave')))
 
-        return h('div', { className: 'kc-root' + (loupe ? ' is-loupe' : ''), ref: rootRef, 'data-phone-tab': phoneTab },
+        function openDock() {
+          sound.unlock()
+          setDockHidden(false)
+          window.requestAnimationFrame(() => {
+            const root = rootRef.current
+            if (!root) return
+            const target = root.querySelector('.kc-dock button[aria-pressed="true"]') || root.querySelector('.kc-dock button')
+            if (target) target.focus({ preventScroll: true })
+          })
+        }
+
+        return h('div', {
+          className: 'kc-root' + (loupe ? ' is-loupe' : ''),
+          ref: rootRef,
+          'data-phone-tab': phoneTab,
+          'data-dock-hidden': dockHidden ? '1' : undefined,
+        },
           h('style', null, CSS),
           h('canvas', {
             ref: canvasRef,
@@ -5025,7 +5178,7 @@
               onClick: () => setLoupe(false),
             }, h(Glyph, { name: 'close', size: 16 }))) : null,
           scoreChip,
-          h('footer', { className: 'kc-dock' },
+          h('footer', { className: 'kc-dock', id: 'kc-dock', 'aria-hidden': dockHidden ? 'true' : undefined },
             h('div', { className: 'kc-dock-card' },
               h('div', { className: 'kc-dock-head' },
                 h('div', { className: 'kc-mascot', ref: mascotRef },
@@ -5038,7 +5191,18 @@
                 className: 'kc-bubble' + (bubble.on ? ' is-on' : ''),
                 role: 'status',
                 'aria-live': 'polite',
-              }, bubble.text))))
+              }, bubble.text))),
+          h('button', {
+            type: 'button',
+            className: 'kc-dock-toggle',
+            title: t('openToolsLabel'),
+            'aria-label': t('openToolsLabel'),
+            'aria-controls': 'kc-dock',
+            'aria-expanded': !dockHidden,
+            onClick: openDock,
+          },
+            h(Glyph, { name: 'pencil', size: 17 }),
+            h('span', null, t('openTools'))))
       }
     }
 

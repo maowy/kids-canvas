@@ -1,5 +1,5 @@
 /* 只在 https / localhost 下生效：缓存外壳，断网也能打开 */
-const CACHE = 'kids-canvas-v4'
+const CACHE = 'kids-canvas-v5'
 const ASSETS = [
   './',
   './index.html',
