@@ -38,6 +38,7 @@
       soundOn: '关闭声音',
       soundOff: '打开声音',
       save: '保存图画',
+      print: '打印图画',
       colorsLabel: '颜色',
       brushToolsLabel: '画笔',
       rainbow: '彩虹笔',
@@ -122,6 +123,7 @@
       soundOn: 'Mute sound',
       soundOff: 'Unmute sound',
       save: 'Save picture',
+      print: 'Print picture',
       colorsLabel: 'Colors',
       brushToolsLabel: 'Brush',
       rainbow: 'Rainbow crayon',
@@ -2910,6 +2912,40 @@
         }
       }
 
+      // 按 A4 纸排版后直接交给浏览器打印：打印时只显示这张 A4 画，不动当前画布。
+      function printImage() {
+        try {
+          const portrait = state.h >= state.w
+          const page = makeA4Canvas()
+          let style = document.getElementById('kc-print-style')
+          if (!style) {
+            style = document.createElement('style')
+            style.id = 'kc-print-style'
+            document.head.appendChild(style)
+          }
+          style.textContent = '@page { size: A4 ' + (portrait ? 'portrait' : 'landscape') + '; margin: 0mm; }'
+          let holder = document.getElementById('kc-print-root')
+          if (!holder) {
+            holder = document.createElement('div')
+            holder.id = 'kc-print-root'
+            holder.setAttribute('aria-hidden', 'true')
+            document.body.appendChild(holder)
+          }
+          holder.innerHTML = ''
+          holder.appendChild(page)
+          const cleanup = () => {
+            window.removeEventListener('afterprint', cleanup)
+            holder.remove()
+            style.remove()
+          }
+          window.addEventListener('afterprint', cleanup)
+          window.print()
+          return true
+        } catch {
+          return false
+        }
+      }
+
       // ---- 涂鸦 / 擦除 / 交互 ----
       function localPoint(e) {
         const r = canvas.getBoundingClientRect()
@@ -3629,6 +3665,7 @@
         newCanvas,
         clear,
         saveImage,
+        printImage,
         serialize,
         load,
         canUndo: () => state.history.length > 0,
@@ -3687,6 +3724,13 @@
           h('path', { d: 'M12 4v9.6' }),
           h('path', { d: 'M8.2 10.2L12 14l3.8-3.8' }),
           h('path', { d: 'M4.6 17.6v1.2a1.6 1.6 0 0 0 1.6 1.6h11.6a1.6 1.6 0 0 0 1.6-1.6v-1.2' }))
+      }
+      if (name === 'print') {
+        return h('svg', common,
+          h('path', { d: 'M7 9V4.8h10V9' }),
+          h('rect', { x: 4, y: 9, width: 16, height: 8, rx: 2 }),
+          h('path', { d: 'M7 14h10v5.2H7z' }),
+          h('circle', { cx: 16.8, cy: 12, r: 0.9, fill: 'currentColor', stroke: 'none' }))
       }
       if (name === 'trash') {
         return h('svg', common,
@@ -4297,6 +4341,12 @@
   .kc-swatch { width: 27px; height: 27px; }
   .kc-sep { display: none; }
 }
+@container kc (max-width: 360px) {
+  body .kc-top { left: 8px; right: 8px; gap: 4px; }
+  body .kc-mode { padding: 0 4px; min-width: 0; }
+  body .kc-iconbtn, body .kc-iconbtn.kc-iconbtn--label { width: 28px; height: 30px; }
+  body .kc-top-tools { padding: 4px; gap: 0; }
+}
 @media (max-height: 640px) {
   .kc-mascot { width: 52px; height: 52px; }
   .kc-dock { padding-top: 5px; padding-bottom: calc(5px + env(safe-area-inset-bottom, 0px)); }
@@ -4305,6 +4355,35 @@
   .kc-mascot svg, .kc-eye, .kc-score { animation: none; }
   .kc-root * { transition-duration: .01ms !important; }
 }
+/* 打印：只把按 A4 排好的那张画交给打印机，网页界面全部隐藏 */
+#kc-print-root { display: none; }
+@media print {
+  html, body {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+  }
+  body > *:not(#kc-print-root) { display: none !important; }
+  #kc-print-root {
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #kc-print-root canvas {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+  }
+}
+
 /* ---------- 桌面端工作室面板 & 手机端标签面板 ---------- */
 .kc-dock-head { display: flex; align-items: center; gap: 10px; flex: none; min-width: 0; }
 .kc-panel-title { display: none; flex-direction: column; gap: 2px; min-width: 0; }
@@ -4872,6 +4951,10 @@
           const engine = engineRef.current
           if (engine) engine.saveImage()
         }
+        function doPrint() {
+          const engine = engineRef.current
+          if (engine) engine.printImage()
+        }
 
         const colorPressed = (c) => tool.kind !== 'eraser' && tool.kind !== 'fineEraser' && tool.kind !== 'stamp' && !tool.rainbow && tool.color === c.value
         const paintStroke = tool.rainbow
@@ -5117,6 +5200,7 @@
                 onClick: () => setMuted((v) => !v),
               }, h(Glyph, { name: muted ? 'muted' : 'sound', size: 19 })),
               iconBtn('save', t('save'), doSave),
+              iconBtn('print', t('print'), doPrint),
               iconBtn('trash', t('clear'), doClear, { disabled: !hasArt, tone: 'danger' }))),
           editing ? h('div', {
             className: 'kc-textedit',
